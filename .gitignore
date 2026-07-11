@@ -1,0 +1,10 @@
+backend/node_modules
+my-project/node_modules
+.env
+*.dist
+*.db
+*.db-wal
+*.db-shm
+backend/data/
+*.data
+*node_modules
