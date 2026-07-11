@@ -94,6 +94,14 @@ function DashboardContent() {
           </div>
         </header>
 
+        <blockquote className="dashboard-quote">
+          <p>
+            You must never give in to despair. Allow yourself to slip down that road,
+            and you surrender to your lowest instincts. In the darkest times, hope is
+            something you give yourself. That is the meaning of inner strength.
+          </p>
+        </blockquote>
+
         <div className="dashboard-stats">
           <article className="dashboard-stat">
             <p className="dashboard-stat-value">{totalCount}</p>

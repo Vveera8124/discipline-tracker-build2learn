@@ -38,6 +38,23 @@
   line-height: 1.5;
 }
 
+.dashboard-quote {
+  margin: 0;
+  padding: clamp(18px, 3vw, 24px);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+}
+
+.dashboard-quote p {
+  margin: 0;
+  font-size: clamp(14px, 2.5vw, 16px);
+  font-style: italic;
+  line-height: 1.65;
+  color: var(--text-h);
+}
+
 .dashboard-progress-ring {
   position: relative;
   width: 80px;
