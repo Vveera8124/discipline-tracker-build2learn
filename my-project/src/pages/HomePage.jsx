@@ -31,7 +31,7 @@ function formatToday() {
   })
 }
 
-function HomePage() {
+function DashboardContent() {
   const session = getSession()
   const userId = session?.user?.id
   const firstName = session?.user?.name?.split(' ')[0] ?? 'there'
@@ -65,8 +65,7 @@ function HomePage() {
   }
 
   return (
-    <DashboardLayout>
-      <div className="dashboard">
+    <div className="dashboard">
         <header className="dashboard-hero">
           <div>
             <p className="dashboard-date">{formatToday()}</p>
@@ -230,6 +229,13 @@ function HomePage() {
           </section>
         </div>
       </div>
+  )
+}
+
+function HomePage() {
+  return (
+    <DashboardLayout>
+      <DashboardContent />
     </DashboardLayout>
   )
 }
