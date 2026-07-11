@@ -38,23 +38,6 @@
   line-height: 1.5;
 }
 
-.dashboard-quote {
-  margin: 0;
-  padding: clamp(18px, 3vw, 24px);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: 10px;
-  background: var(--bg-elevated);
-}
-
-.dashboard-quote p {
-  margin: 0;
-  font-size: clamp(14px, 2.5vw, 16px);
-  font-style: italic;
-  line-height: 1.65;
-  color: var(--text-h);
-}
-
 .dashboard-progress-ring {
   position: relative;
   width: 80px;
@@ -139,6 +122,14 @@
   gap: 12px;
   margin-bottom: 16px;
   flex-wrap: wrap;
+}
+
+.dashboard-activity {
+  overflow: hidden;
+}
+
+.dashboard-section-header h2 {
+  margin: 0;
 }
 
 .dashboard-section-actions {
@@ -349,16 +340,56 @@
   flex-shrink: 0;
 }
 
-.dashboard-category-icon.cat-physical {
+.dashboard-category-icon.cat-body {
   background: #a08878;
 }
 
-.dashboard-category-icon.cat-mental {
+.dashboard-category-icon.cat-mind {
   background: var(--accent);
 }
 
 .dashboard-category-icon.cat-spiritual {
   background: #9a8575;
+}
+
+.dashboard-loading,
+.route-loading {
+  margin: 0;
+  padding: var(--page-padding);
+  color: var(--text);
+}
+
+.dashboard-balance-overall {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.dashboard-balance-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dashboard-balance-item {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.dashboard-balance-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-h);
 }
 
 .dashboard-category-name {

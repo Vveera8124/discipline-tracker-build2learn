@@ -32,7 +32,7 @@ function AuthPage() {
 
       const destination = isSignup
         ? '/onboarding'
-        : hasCompletedOnboarding(result.data.user.id)
+        : (await hasCompletedOnboarding())
           ? '/'
           : '/onboarding'
       navigate(destination, { replace: true })
@@ -112,7 +112,7 @@ function AuthPage() {
               onChange={(event) => setPassword(event.target.value)}
               placeholder="••••••••"
               autoComplete={isSignup ? 'new-password' : 'current-password'}
-              minLength={6}
+              minLength={8}
               required
             />
           </label>
@@ -123,12 +123,6 @@ function AuthPage() {
             {loading ? 'Please wait…' : isSignup ? 'Create account' : 'Log in'}
           </button>
         </form>
-
-        {!isSignup && (
-          <p className="auth-hint">
-            Demo account: <code>demo@example.com</code> / <code>password123</code>
-          </p>
-        )}
       </div>
     </div>
   )

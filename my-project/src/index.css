@@ -16,6 +16,7 @@
   --accent-bg: rgba(143, 123, 107, 0.14);
   --accent-border: rgba(143, 123, 107, 0.4);
   --accent-text: var(--linen);
+  --calendar-empty: var(--mist);
   --social-bg: rgba(220, 207, 192, 0.5);
   --error: #b4433a;
   --error-bg: rgba(180, 67, 58, 0.08);
@@ -128,4 +129,11 @@ textarea {
   textarea {
     font-size: inherit;
   }
+}
+
+.route-loading {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  color: var(--text);
 }

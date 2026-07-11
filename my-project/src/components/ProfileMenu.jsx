@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { clearSession } from '../api/auth'
+import { logout } from '../api/auth'
 import { useHabits } from '../hooks/useHabits'
 import './ProfileMenu.css'
 
@@ -42,8 +42,8 @@ function ProfileMenu({ user }) {
     }
   }, [open])
 
-  function handleLogout() {
-    clearSession()
+  async function handleLogout() {
+    await logout()
     navigate('/login', { replace: true })
   }
 

@@ -1,7 +1,7 @@
 const express = require('express');
 const { domains, subcategories, userHabits, checkins } = require('../models/client');
 const { requireAuth } = require('../middleware/auth');
-const { todayStr, isValidDate } = require('../utils/dates');
+const { todayStr, addDays } = require('../utils/dates');
 const { computeStreak } = require('../utils/streak');
 
 const router = express.Router();
@@ -57,6 +57,51 @@ router.get('/today', (req, res) => {
       checked_in: checkedInHabitIds.has(habit.id),
     }))
   );
+});
+
+router.get('/activity', (req, res) => {
+  const today = todayStr();
+  const days = Math.min(371, Math.max(7, Number(req.query.days) || 371));
+  const start = addDays(today, -(days - 1));
+
+  const activeHabits = userHabits.count({
+    user_id: req.userId,
+    is_active: 1,
+  });
+
+  const checkinRows = checkins.find({
+    user_id: req.userId,
+    date: { gte: start, lte: today },
+  });
+
+  const countByDate = new Map();
+  for (const row of checkinRows) {
+    countByDate.set(row.date, (countByDate.get(row.date) ?? 0) + 1);
+  }
+
+  const activity = [];
+  for (let offset = 0; offset < days; offset += 1) {
+    const date = addDays(start, offset);
+    const completed = countByDate.get(date) ?? 0;
+    const percentage = activeHabits > 0
+      ? Math.min(100, Math.round((completed / activeHabits) * 100))
+      : null;
+
+    activity.push({
+      date,
+      completed,
+      total: activeHabits,
+      percentage,
+    });
+  }
+
+  return res.json({
+    start,
+    end: today,
+    days,
+    active_habits: activeHabits,
+    activity,
+  });
 });
 
 router.post('/', (req, res) => {

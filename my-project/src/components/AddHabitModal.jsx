@@ -5,7 +5,7 @@ import './AddHabitModal.css'
 function AddHabitModal({ open, onClose, onAdd }) {
   const [categories, setCategories] = useState([])
   const [label, setLabel] = useState('')
-  const [category, setCategory] = useState('physical')
+  const [category, setCategory] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -13,9 +13,13 @@ function AddHabitModal({ open, onClose, onAdd }) {
     if (!open) return undefined
 
     getCategories()
-      .then((data) => {
-        setCategories(data)
-        setCategory(data[0]?.id ?? 'physical')
+      .then((result) => {
+        if (!result.success) {
+          setError(result.error.message)
+          return
+        }
+        setCategories(result.data)
+        setCategory(result.data[0]?.id ?? '')
       })
       .catch(() => setError('Could not load categories.'))
 
@@ -53,8 +57,8 @@ function AddHabitModal({ open, onClose, onAdd }) {
     const selected = categories.find((entry) => entry.id === category)
     const result = await onAdd({
       label,
-      category,
-      categoryLabel: selected?.label ?? category,
+      domainId: selected?.domainId,
+      subcategoryId: null,
     })
 
     if (!result.success) {
