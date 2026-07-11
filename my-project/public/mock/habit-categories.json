@@ -1,0 +1,40 @@
+{
+  "categories": [
+    {
+      "id": "physical",
+      "label": "Physical",
+      "description": "Body care, movement, and rest",
+      "habits": [
+        { "id": "workouts", "label": "Workouts" },
+        { "id": "sleep", "label": "Sleep" },
+        { "id": "walking", "label": "Walking" },
+        { "id": "stretching", "label": "Stretching" },
+        { "id": "hydration", "label": "Hydration" }
+      ]
+    },
+    {
+      "id": "mental",
+      "label": "Mental",
+      "description": "Focus, learning, and cognitive growth",
+      "habits": [
+        { "id": "reading", "label": "Reading" },
+        { "id": "deep-work", "label": "Deep work" },
+        { "id": "learning", "label": "Learning" },
+        { "id": "journaling-thoughts", "label": "Reflection" },
+        { "id": "digital-detox", "label": "Digital detox" }
+      ]
+    },
+    {
+      "id": "spiritual",
+      "label": "Spiritual",
+      "description": "Faith, mindfulness, and inner life",
+      "habits": [
+        { "id": "prayer", "label": "Prayer" },
+        { "id": "journaling", "label": "Journaling" },
+        { "id": "scripture", "label": "Scripture" },
+        { "id": "meditation", "label": "Meditation" },
+        { "id": "gratitude", "label": "Gratitude" }
+      ]
+    }
+  ]
+}
