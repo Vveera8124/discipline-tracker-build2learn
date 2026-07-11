@@ -23,6 +23,22 @@ Server runs on `http://localhost:3000`.
 |--------------|----------|------------------------------------------------------------------------|
 | `JWT_SECRET` | Yes (prod) | Signs auth tokens. If unset, a random dev-only secret is generated at boot (logged as a warning) and all tokens are invalidated on restart. |
 
+### Demo data
+
+```bash
+npm run migrate
+npm run seed
+```
+
+`db/seed.js` seeds two demo users, each with 6 habits (2 per domain) and 14
+days of check-in history, then prints their credentials. Safe to re-run —
+it deletes and recreates the demo users each time.
+
+| User | Email | Password | Pattern |
+|------|-------|----------|---------|
+| Disciplined | `disciplined@example.com` | `password123` | Checks in almost every day for 14 days — 14-day streaks on 5 of 6 habits, one realistic single miss (10 days ago, "Sleep 7+ hours") giving that habit a 10-day streak. Weekly balance: 100% in all 3 domains. |
+| Inconsistent | `casual@example.com` | `password123` | Sparse, staggered check-ins (~1-in-3 days per habit) — streaks stay at 0-1, nothing chains. Weekly balance: 29-36% per domain. |
+
 `.env` is loaded automatically via Node's `--env-file-if-exists` (see `npm start` in `package.json`) — no `dotenv` dependency needed.
 
 ## Architecture
@@ -75,11 +91,15 @@ edited. They are not registered in `models/client.js` — do not use them.
   habit, its checkin dates are pulled and walked backward day-by-day from
   today (or yesterday, so a streak isn't lost mid-day) counting consecutive
   days. No write-time bookkeeping to keep in sync.
-- **Weekly balance** uses a rolling 7-day window (today back 6 days, not a
-  Monday-aligned week). Per domain:
+- **Weekly balance** uses a 7-day window (not Monday-aligned) — by default
+  today back 6 days, or any 7-day window via `?start=` (see API reference).
+  Per domain:
   `balance_pct = min(100, round(checkins_in_window / (active_habits * 7) * 100))`.
   A domain with zero active habits reports `balance_pct: null` and is
   excluded from the overall average.
+- **Day-wise and date-range filters**: `GET /habits/today` accepts a
+  `?date=` override for any single day, and `GET /habits/:id/checkins`
+  accepts `?from=`/`?to=` for an arbitrary range over one habit's history.
 
 ## Auth model
 
@@ -158,6 +178,10 @@ Lists the caller's own habits (all, including inactive), newest first.
 The fast check-in list: caller's **active** habits plus a `checked_in`
 boolean for today. This is the single call a client needs to render the
 daily check-in screen.
+
+Day-wise filter: pass `?date=YYYY-MM-DD` to get the same shape for any
+single day instead of today (e.g. to review a past day). `400` if `date` is
+present and not a valid `YYYY-MM-DD` string.
 ```json
 [
   { "id": 1, "user_id": 1, "domain_id": 1, "subcategory_id": 1, "name": "Morning walk", "is_active": 1, "created_at": "...", "checked_in": true },
@@ -192,6 +216,12 @@ Idempotent: calling it again for the same habit+date returns the existing
 row with `200` instead of creating a duplicate (`201` on first creation).
 `404` if the habit isn't found or isn't owned by the caller.
 
+#### `GET /habits/:id/checkins`
+Date-range filter over a single habit's check-in history:
+`?from=YYYY-MM-DD&to=YYYY-MM-DD`, either or both optional (omit both for the
+full history). Returns raw checkin rows, newest first. `400` on an invalid
+`from`/`to`. `404` if the habit isn't found or isn't owned by the caller.
+
 #### `GET /habits/:id/streak`
 ```json
 { "habit_id": 1, "streak": 4 }
@@ -202,6 +232,10 @@ Consecutive-day count ending today or yesterday (see streak logic above).
 ### Balance
 
 #### `GET /balance/weekly`
+Weekly filter: defaults to the rolling 7-day window ending today. Pass
+`?start=YYYY-MM-DD` to view the 7-day window beginning on any date instead
+(e.g. to look at a previous week). `400` if `start` is present and not a
+valid `YYYY-MM-DD` string.
 ```json
 {
   "window": { "start": "2026-07-05", "end": "2026-07-11", "days": 7 },

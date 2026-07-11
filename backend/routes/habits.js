@@ -36,14 +36,20 @@ router.get('/', (req, res) => {
   return res.json(habits);
 });
 
+// Day-wise view: defaults to today, or pass ?date=YYYY-MM-DD for any single day.
 router.get('/today', (req, res) => {
-  const today = todayStr();
+  const date = req.query.date || todayStr();
+
+  if (!isValidDate(date)) {
+    return res.status(400).json({ error: 'date must be YYYY-MM-DD' });
+  }
+
   const habits = userHabits.find(
     { user_id: req.userId, is_active: 1 },
     { orderBy: 'domain_id' }
   );
-  const todaysCheckins = checkins.find({ user_id: req.userId, date: today });
-  const checkedInHabitIds = new Set(todaysCheckins.map((c) => c.user_habit_id));
+  const dayCheckins = checkins.find({ user_id: req.userId, date });
+  const checkedInHabitIds = new Set(dayCheckins.map((c) => c.user_habit_id));
 
   return res.json(
     habits.map((habit) => ({
@@ -175,6 +181,32 @@ router.post('/:id/checkins', (req, res) => {
   });
 
   return res.status(201).json(checkin);
+});
+
+// Date-range view of a habit's check-ins: ?from=YYYY-MM-DD&to=YYYY-MM-DD
+// (either or both optional; omit both for the full history).
+router.get('/:id/checkins', (req, res) => {
+  const habit = loadOwnedHabit(req, res);
+  if (!habit) return undefined;
+
+  const { from, to } = req.query;
+
+  if (from !== undefined && !isValidDate(from)) {
+    return res.status(400).json({ error: 'from must be YYYY-MM-DD' });
+  }
+  if (to !== undefined && !isValidDate(to)) {
+    return res.status(400).json({ error: 'to must be YYYY-MM-DD' });
+  }
+
+  const where = { user_habit_id: habit.id };
+  if (from !== undefined || to !== undefined) {
+    where.date = {};
+    if (from !== undefined) where.date.gte = from;
+    if (to !== undefined) where.date.lte = to;
+  }
+
+  const rows = checkins.find(where, { orderBy: 'date DESC' });
+  return res.json(rows);
 });
 
 router.get('/:id/streak', (req, res) => {
