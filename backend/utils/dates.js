@@ -8,4 +8,8 @@ function addDays(dateStr, delta) {
   return date.toISOString().slice(0, 10);
 }
 
-module.exports = { todayStr, addDays };
+function isValidDate(dateStr) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(dateStr) && !Number.isNaN(new Date(`${dateStr}T00:00:00.000Z`).getTime());
+}
+
+module.exports = { todayStr, addDays, isValidDate };
