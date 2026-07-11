@@ -11,10 +11,28 @@ class ModelClient {
       return { clause: '', values: [] };
     }
 
-    const clause = keys.map((key) => `${key} = ?`).join(' AND ');
-    const values = keys.map((key) => where[key]);
+    const parts = [];
+    const values = [];
 
-    return { clause: `WHERE ${clause}`, values };
+    for (const key of keys) {
+      const value = where[key];
+
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        if ('gte' in value) {
+          parts.push(`${key} >= ?`);
+          values.push(value.gte);
+        }
+        if ('lte' in value) {
+          parts.push(`${key} <= ?`);
+          values.push(value.lte);
+        }
+      } else {
+        parts.push(`${key} = ?`);
+        values.push(value);
+      }
+    }
+
+    return { clause: `WHERE ${parts.join(' AND ')}`, values };
   }
 
   find(where = {}, options = {}) {
@@ -85,6 +103,13 @@ class ModelClient {
 
   deleteById(id) {
     return this.delete({ id });
+  }
+
+  count(where = {}) {
+    const { clause, values } = this._buildWhere(where);
+    const sql = `SELECT COUNT(*) AS count FROM ${this.table} ${clause}`;
+
+    return this.db.prepare(sql).get(...values).count;
   }
 }
 
