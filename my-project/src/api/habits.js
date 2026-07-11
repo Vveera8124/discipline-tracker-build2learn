@@ -1,109 +1,164 @@
-const CATEGORIES_URL = '/mock/habit-categories.json'
-const HABITS_KEY = 'disciplineTracker_user_habits'
-const ONBOARDING_KEY = 'disciplineTracker_onboarding'
+import { apiFetch } from './client'
+import { getSession } from './auth'
+import { fetchDomains, getDomainById, getCategories } from './domains'
+import {
+  isOnboardingMarkedComplete,
+  markOnboardingComplete,
+} from './onboarding'
 
-const delay = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms))
+export { getCategories }
 
-function loadMap(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? '{}')
-  } catch {
-    return {}
+function normalizeHabit(habit) {
+  const domain = getDomainById(habit.domain_id)
+  return {
+    id: habit.id,
+    label: habit.name,
+    name: habit.name,
+    domainId: habit.domain_id,
+    subcategoryId: habit.subcategory_id,
+    category: domain?.key ?? 'other',
+    categoryLabel: domain?.name ?? 'Other',
+    checkedIn: Boolean(habit.checked_in),
+    isActive: habit.is_active === 1,
   }
 }
 
-function saveMap(key, map) {
-  localStorage.setItem(key, JSON.stringify(map))
-}
-
-export async function getCategories() {
-  const response = await fetch(CATEGORIES_URL)
-  if (!response.ok) {
-    throw new Error('Failed to load habit categories')
+export async function getUserHabits() {
+  await fetchDomains()
+  const result = await apiFetch('/habits')
+  if (!result.success) {
+    return result
   }
-  const data = await response.json()
-  return data.categories
+  return { success: true, data: result.data.map(normalizeHabit) }
 }
 
-export function getUserHabits(userId) {
-  const map = loadMap(HABITS_KEY)
-  return map[String(userId)] ?? []
+export async function getTodayHabits() {
+  await fetchDomains()
+  const result = await apiFetch('/habits/today')
+  if (!result.success) {
+    return result
+  }
+  return { success: true, data: result.data.map(normalizeHabit) }
 }
 
-export function hasCompletedOnboarding(userId) {
-  const map = loadMap(ONBOARDING_KEY)
-  return Boolean(map[String(userId)])
-}
-
-export async function saveUserHabits(userId, habits) {
-  await delay()
-  const map = loadMap(HABITS_KEY)
-  map[String(userId)] = habits
-  saveMap(HABITS_KEY, map)
-  return { success: true, data: { habits } }
-}
-
-export async function addUserHabit(userId, { label, category, categoryLabel }) {
-  await delay()
-
-  const trimmed = label.trim()
-  if (!trimmed) {
-    return { success: false, error: { message: 'Tracker name is required' } }
+export async function hasCompletedOnboarding() {
+  const session = getSession()
+  const userId = session?.user?.id
+  if (!userId) {
+    return false
   }
 
-  if (!category) {
-    return { success: false, error: { message: 'Please select a category' } }
+  if (isOnboardingMarkedComplete(userId)) {
+    return true
   }
 
-  const map = loadMap(HABITS_KEY)
-  const habits = map[String(userId)] ?? []
+  const result = await getUserHabits()
+  if (result.success && result.data.length > 0) {
+    markOnboardingComplete(userId)
+    return true
+  }
 
-  const exists = habits.some(
-    (habit) =>
-      habit.category === category &&
-      habit.label.toLowerCase() === trimmed.toLowerCase(),
-  )
+  return false
+}
 
-  if (exists) {
-    return {
-      success: false,
-      error: { message: 'This tracker already exists in that category' },
+export async function createHabit({ name, domainId, subcategoryId = null }) {
+  const result = await apiFetch('/habits', {
+    method: 'POST',
+    body: {
+      name: name.trim(),
+      domain_id: domainId,
+      subcategory_id: subcategoryId,
+    },
+  })
+
+  if (!result.success) {
+    return result
+  }
+
+  return { success: true, data: normalizeHabit(result.data) }
+}
+
+export async function addUserHabit(_userId, { label, domainId, subcategoryId }) {
+  const createResult = await createHabit({
+    name: label,
+    domainId,
+    subcategoryId,
+  })
+
+  if (!createResult.success) {
+    return createResult
+  }
+
+  const habitsResult = await getTodayHabits()
+  if (!habitsResult.success) {
+    return habitsResult
+  }
+
+  const session = getSession()
+  if (session?.user?.id && habitsResult.data.length > 0) {
+    markOnboardingComplete(session.user.id)
+  }
+
+  return { success: true, data: { habits: habitsResult.data } }
+}
+
+export async function saveUserHabits(_userId, habits) {
+  for (const habit of habits) {
+    const result = await createHabit({
+      name: habit.label,
+      domainId: habit.domainId,
+      subcategoryId: habit.subcategoryId ?? null,
+    })
+    if (!result.success) {
+      return result
     }
   }
 
-  const newHabit = {
-    id: `habit-${Date.now()}`,
-    label: trimmed,
-    category,
-    categoryLabel,
-    custom: true,
+  const habitsResult = await getUserHabits()
+  if (!habitsResult.success) {
+    return habitsResult
   }
 
-  const updated = [...habits, newHabit]
-  map[String(userId)] = updated
-  saveMap(HABITS_KEY, map)
+  const session = getSession()
+  if (session?.user?.id && habitsResult.data.length > 0) {
+    markOnboardingComplete(session.user.id)
+  }
 
-  return { success: true, data: { habits: updated, habit: newHabit } }
+  return { success: true, data: { habits: habitsResult.data } }
 }
 
-export async function removeUserHabit(userId, habitId) {
-  await delay()
-  const map = loadMap(HABITS_KEY)
-  const habits = map[String(userId)] ?? []
-  const updated = habits.filter((habit) => habit.id !== habitId)
-  map[String(userId)] = updated
-  saveMap(HABITS_KEY, map)
-  return { success: true, data: { habits: updated } }
-}
-
-export async function completeOnboarding(userId) {
-  await delay()
-  const map = loadMap(ONBOARDING_KEY)
-  map[String(userId)] = true
-  saveMap(ONBOARDING_KEY, map)
+export async function completeOnboarding() {
+  const session = getSession()
+  if (session?.user?.id) {
+    markOnboardingComplete(session.user.id)
+  }
   return { success: true }
 }
 
-// Swap for real backend when ready:
-// GET  /api/habit-categories
-// POST /api/users/:id/habits  { habits: [...] }
+export async function getActivityCalendar(days = 371) {
+  return apiFetch(`/habits/activity?days=${days}`)
+}
+
+export async function checkInHabit(habitId) {
+  return apiFetch(`/habits/${habitId}/checkins`, {
+    method: 'POST',
+    body: {},
+  })
+}
+
+export async function getHabitStreak(habitId) {
+  const result = await apiFetch(`/habits/${habitId}/streak`)
+  if (!result.success) {
+    return 0
+  }
+  return result.data.streak ?? 0
+}
+
+export async function getMaxStreak(habits) {
+  if (habits.length === 0) {
+    return 0
+  }
+
+  const streaks = await Promise.all(habits.map((habit) => getHabitStreak(habit.id)))
+  return Math.max(...streaks, 0)
+}

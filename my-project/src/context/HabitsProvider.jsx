@@ -1,17 +1,44 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getSession } from '../api/auth'
-import { addUserHabit, getUserHabits } from '../api/habits'
+import { addUserHabit, getTodayHabits } from '../api/habits'
 import AddHabitModal from '../components/AddHabitModal'
 import { HabitsContext } from './habitsContext'
 
 export function HabitsProvider({ children }) {
-  const session = getSession()
-  const userId = session?.user?.id
-  const [habits, setHabits] = useState(() => getUserHabits(userId))
+  const [habits, setHabits] = useState([])
+  const [loading, setLoading] = useState(Boolean(getSession()))
   const [addModalOpen, setAddModalOpen] = useState(false)
 
+  async function refreshHabits() {
+    const result = await getTodayHabits()
+    if (result.success) {
+      setHabits(result.data)
+    }
+    setLoading(false)
+    return result
+  }
+
+  useEffect(() => {
+    if (!getSession()) {
+      return undefined
+    }
+
+    let cancelled = false
+    getTodayHabits().then((result) => {
+      if (cancelled) return
+      if (result.success) {
+        setHabits(result.data)
+      }
+      setLoading(false)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   async function handleAddHabit(habitData) {
-    const result = await addUserHabit(userId, habitData)
+    const result = await addUserHabit(null, habitData)
     if (result.success) {
       setHabits(result.data.habits)
     }
@@ -21,10 +48,12 @@ export function HabitsProvider({ children }) {
   const value = useMemo(
     () => ({
       habits,
+      loading,
+      refreshHabits,
       openAddHabit: () => setAddModalOpen(true),
       closeAddHabit: () => setAddModalOpen(false),
     }),
-    [habits],
+    [habits, loading],
   )
 
   return (

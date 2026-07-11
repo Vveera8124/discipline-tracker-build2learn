@@ -11,7 +11,6 @@ import './OnboardingPage.css'
 function OnboardingPage() {
   const navigate = useNavigate()
   const session = getSession()
-  const userId = session?.user?.id
 
   const [categories, setCategories] = useState([])
   const [step, setStep] = useState(0)
@@ -23,7 +22,13 @@ function OnboardingPage() {
 
   useEffect(() => {
     getCategories()
-      .then(setCategories)
+      .then((result) => {
+        if (!result.success) {
+          setError(result.error.message)
+          return
+        }
+        setCategories(result.data)
+      })
       .catch(() => setError('Could not load habit categories.'))
       .finally(() => setLoading(false))
   }, [])
@@ -79,14 +84,19 @@ function OnboardingPage() {
     try {
       const habits = categories.flatMap((category) =>
         (selected[category.id] ?? []).map((habit) => ({
-          ...habit,
-          category: category.id,
-          categoryLabel: category.label,
+          label: habit.label,
+          domainId: category.domainId,
+          subcategoryId: habit.subcategoryId ?? null,
         })),
       )
 
-      await saveUserHabits(userId, habits)
-      await completeOnboarding(userId)
+      const result = await saveUserHabits(null, habits)
+      if (!result.success) {
+        setError(result.error.message)
+        return
+      }
+
+      await completeOnboarding()
       navigate('/', { replace: true })
     } catch {
       setError('Could not save your habits. Please try again.')
@@ -97,6 +107,10 @@ function OnboardingPage() {
 
   function handleNext() {
     if (isLastStep) {
+      if (totalSelected === 0) {
+        setError('Pick at least one habit to continue.')
+        return
+      }
       handleFinish()
       return
     }
@@ -189,7 +203,7 @@ function OnboardingPage() {
                 value={customInput}
                 onChange={(event) => setCustomInput(event.target.value)}
                 onKeyDown={handleCustomKeyDown}
-                placeholder={`e.g. ${currentCategory.id === 'physical' ? 'Morning run' : currentCategory.id === 'mental' ? 'Language practice' : 'Evening prayer'}`}
+                placeholder={`e.g. ${currentCategory.id === 'body' ? 'Morning run' : currentCategory.id === 'mind' ? 'Language practice' : 'Evening prayer'}`}
               />
               <button
                 type="button"

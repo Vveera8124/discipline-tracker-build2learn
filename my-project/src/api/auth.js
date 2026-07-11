@@ -1,48 +1,10 @@
-const MOCK_USERS_URL = '/mock/users.json'
-const MOCK_USERS_KEY = 'disciplineTracker_mock_users'
+import { apiFetch } from './client'
+import { clearOnboardingComplete } from './onboarding'
+
 const SESSION_KEY = 'disciplineTracker_session'
 
-const delay = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms))
-
-function loadStoredUsers() {
-  try {
-    return JSON.parse(localStorage.getItem(MOCK_USERS_KEY) ?? '[]')
-  } catch {
-    return []
-  }
-}
-
-function saveStoredUsers(users) {
-  localStorage.setItem(MOCK_USERS_KEY, JSON.stringify(users))
-}
-
-async function getAllUsers() {
-  const response = await fetch(MOCK_USERS_URL)
-  if (!response.ok) {
-    throw new Error('Failed to load mock users')
-  }
-
-  const data = await response.json()
-  return [...data.users, ...loadStoredUsers()]
-}
-
-function toPublicUser(user) {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-  }
-}
-
-function createMockToken(user) {
-  return `mock-token-${user.id}-${Date.now()}`
-}
-
 function saveSession(user, token) {
-  localStorage.setItem(
-    SESSION_KEY,
-    JSON.stringify({ user: toPublicUser(user), token }),
-  )
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ user, token }))
 }
 
 export function getSession() {
@@ -54,68 +16,47 @@ export function getSession() {
 }
 
 export function clearSession() {
+  const session = getSession()
+  if (session?.user?.id) {
+    clearOnboardingComplete(session.user.id)
+  }
   localStorage.removeItem(SESSION_KEY)
 }
 
 export async function login(email, password) {
-  await delay()
+  const result = await apiFetch('/auth/login', {
+    method: 'POST',
+    body: { email: email.trim(), password },
+  })
 
-  const users = await getAllUsers()
-  const user = users.find(
-    (entry) =>
-      entry.email.toLowerCase() === email.trim().toLowerCase() &&
-      entry.password === password,
-  )
-
-  if (!user) {
-    return {
-      success: false,
-      error: { message: 'Invalid email or password' },
-    }
+  if (!result.success) {
+    return result
   }
 
-  const token = createMockToken(user)
-  saveSession(user, token)
-
-  return {
-    success: true,
-    data: { user: toPublicUser(user), token },
-  }
+  saveSession(result.data.user, result.data.token)
+  return { success: true, data: result.data }
 }
 
 export async function signup(name, email, password) {
-  await delay()
+  const result = await apiFetch('/auth/register', {
+    method: 'POST',
+    body: {
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+    },
+  })
 
-  const users = await getAllUsers()
-  const normalizedEmail = email.trim().toLowerCase()
-
-  if (users.some((entry) => entry.email.toLowerCase() === normalizedEmail)) {
-    return {
-      success: false,
-      error: { message: 'An account with this email already exists' },
-    }
+  if (!result.success) {
+    return result
   }
 
-  const newUser = {
-    id: Date.now(),
-    name: name.trim(),
-    email: normalizedEmail,
-    password,
-  }
-
-  const storedUsers = loadStoredUsers()
-  storedUsers.push(newUser)
-  saveStoredUsers(storedUsers)
-
-  const token = createMockToken(newUser)
-  saveSession(newUser, token)
-
-  return {
-    success: true,
-    data: { user: toPublicUser(newUser), token },
-  }
+  saveSession(result.data.user, result.data.token)
+  return { success: true, data: result.data }
 }
 
-// Swap these fetch calls for real backend endpoints when ready:
-// POST /api/auth/login  { email, password }
-// POST /api/auth/signup { name, email, password }
+export async function logout() {
+  const result = await apiFetch('/auth/logout', { method: 'POST' })
+  clearSession()
+  return result
+}
